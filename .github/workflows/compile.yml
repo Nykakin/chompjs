@@ -4,24 +4,34 @@ on: workflow_call
 
 jobs:
   build_wheels:
-    name: Build wheels on ${{ matrix.os }}
+    name: Build wheels on ${{ matrix.os }}${{ matrix.arch && format(' ({0})', matrix.arch) || '' }}
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os:
-          - ubuntu-latest
-          - ubuntu-24.04-arm
-          - windows-latest
-          - windows-11-arm
-          - macos-latest
+        include:
+          - os: ubuntu-latest
+          - os: ubuntu-24.04-arm
+          - os: ubuntu-latest
+            arch: riscv64
+          - os: windows-latest
+          - os: windows-11-arm
+          - os: macos-latest
 
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
       - uses: astral-sh/setup-uv@v7
 
+      - name: Set up QEMU
+        if: matrix.arch == 'riscv64'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: riscv64
+
       - name: Build wheels
         run: uvx --from cibuildwheel cibuildwheel --output-dir wheelhouse
+        env:
+          CIBW_ARCHS_LINUX: ${{ matrix.arch || 'auto' }}
 
       - uses: actions/upload-artifact@v6
         with:
